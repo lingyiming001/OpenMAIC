@@ -3697,6 +3697,10 @@
     }
   },
   "mobileClassroom": {
+    "autoAdvance": "Auto-advance",
+    "playbackMode": "Playback mode",
+    "sequential": "Sequential",
+    "loop": "Loop course",
     "soundSettings": "Sound settings",
     "playSound": "Play sound",
     "materials": "Materials",

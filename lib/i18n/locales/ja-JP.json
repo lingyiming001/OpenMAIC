@@ -3697,6 +3697,10 @@
     }
   },
   "mobileClassroom": {
+    "autoAdvance": "自動送り",
+    "playbackMode": "再生モード",
+    "sequential": "順番に再生",
+    "loop": "ループ再生",
     "soundSettings": "音声設定",
     "playSound": "音声を再生",
     "materials": "授業資料",

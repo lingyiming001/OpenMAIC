@@ -3697,6 +3697,10 @@
     }
   },
   "mobileClassroom": {
+    "autoAdvance": "انتقال تلقائي",
+    "playbackMode": "وضع التشغيل",
+    "sequential": "بالترتيب",
+    "loop": "تكرار الدورة",
     "soundSettings": "إعدادات الصوت",
     "playSound": "تشغيل الصوت",
     "materials": "مواد الدرس",

@@ -116,6 +116,7 @@ export interface SettingsState {
   // Playback controls
   ttsMuted: boolean;
   ttsVolume: number; // 0-1, actual volume level
+  coursePlaybackMode: 'sequential' | 'loop';
   autoPlayLecture: boolean;
   playbackSpeed: PlaybackSpeed;
 
@@ -172,6 +173,7 @@ export interface SettingsState {
   // Playback actions
   setTTSMuted: (muted: boolean) => void;
   setTTSVolume: (volume: number) => void;
+  setCoursePlaybackMode: (mode: 'sequential' | 'loop') => void;
   setAutoPlayLecture: (autoPlay: boolean) => void;
   setPlaybackSpeed: (speed: PlaybackSpeed) => void;
 
@@ -205,6 +207,7 @@ const PERSISTED_FIELDS = [
   'autoConfirmRecommendedAnswer',
   'ttsMuted',
   'ttsVolume',
+  'coursePlaybackMode',
   'autoPlayLecture',
   'playbackSpeed',
   'selectedAgentIds',
@@ -290,6 +293,7 @@ export const useSettingsStore = create<SettingsState>()(
       // Playback controls
       ttsMuted: false,
       ttsVolume: 1,
+      coursePlaybackMode: 'sequential',
       autoPlayLecture: false,
       playbackSpeed: 1,
 
@@ -328,6 +332,7 @@ export const useSettingsStore = create<SettingsState>()(
 
       setTTSMuted: (muted) => set({ ttsMuted: muted }),
       setTTSVolume: (volume) => set({ ttsVolume: Math.max(0, Math.min(1, volume)) }),
+      setCoursePlaybackMode: (mode) => set({ coursePlaybackMode: mode }),
       setAutoPlayLecture: (autoPlay) => set({ autoPlayLecture: autoPlay }),
       setPlaybackSpeed: (speed) => set({ playbackSpeed: speed }),
 

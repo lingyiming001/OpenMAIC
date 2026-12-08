@@ -3697,6 +3697,10 @@
     }
   },
   "mobileClassroom": {
+    "autoAdvance": "Page suivante auto",
+    "playbackMode": "Mode de lecture",
+    "sequential": "Dans l’ordre",
+    "loop": "En boucle",
     "soundSettings": "Paramètres audio",
     "playSound": "Activer le son",
     "materials": "Supports de cours",

@@ -3697,6 +3697,10 @@
     }
   },
   "mobileClassroom": {
+    "autoAdvance": "Tự chuyển trang",
+    "playbackMode": "Chế độ phát",
+    "sequential": "Theo thứ tự",
+    "loop": "Lặp lại khóa học",
     "soundSettings": "Cài đặt âm thanh",
     "playSound": "Phát âm thanh",
     "materials": "Tài liệu lớp học",

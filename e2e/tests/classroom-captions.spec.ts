@@ -40,3 +40,32 @@ test('toggles two-line captions over the playing slide and remembers the choice'
   await page.reload();
   await expect(toggle).not.toBeChecked();
 });
+
+test('holds the final cue for one second after narration ends', async ({ page }) => {
+  const id = uniqueStageId('caption-end');
+  const slide = guide.scenes.find((scene) => scene.type === 'slide')!;
+  const first = '第一句。';
+  const last = '最后一句。';
+  await page.goto('/');
+  await seedServerDocument(page, {
+    stage: { ...guide.stage, id },
+    scenes: [
+      { ...slide, stageId: id, actions: [{ type: 'speech', id: 'ending', text: first + last }] },
+    ],
+  });
+  await page.goto(`/classroom/${id}`);
+  const viewport = page.locator('[data-canvas-page-number]').locator('..');
+  await expect(viewport).toBeVisible();
+  await page.clock.install();
+  await page.clock.pauseAt(new Date(Date.now() + 1000));
+  await viewport.click();
+  const caption = page.getByTestId('classroom-caption');
+  await expect(caption).toHaveText(first);
+  // Without a recorded clip the playback engine dwells for two seconds.
+  await page.clock.runFor(2000);
+  await expect(caption).toHaveText(last);
+  await page.clock.runFor(999);
+  await expect(caption).toHaveText(last);
+  await page.clock.runFor(1);
+  await expect(caption).toBeHidden();
+});

@@ -3697,6 +3697,10 @@
     }
   },
   "mobileClassroom": {
+    "autoAdvance": "Автопереход",
+    "playbackMode": "Режим воспроизведения",
+    "sequential": "По порядку",
+    "loop": "По кругу",
     "soundSettings": "Настройки звука",
     "playSound": "Воспроизводить звук",
     "materials": "Материалы",

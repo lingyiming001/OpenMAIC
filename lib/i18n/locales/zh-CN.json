@@ -3697,6 +3697,10 @@
     }
   },
   "mobileClassroom": {
+    "autoAdvance": "自动翻页",
+    "playbackMode": "播放模式",
+    "sequential": "顺序播放",
+    "loop": "循环播放",
     "soundSettings": "声音设置",
     "playSound": "播放声音",
     "materials": "课堂资料",

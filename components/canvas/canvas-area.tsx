@@ -199,15 +199,43 @@ export function CanvasArea({
     [showControls, isLiveSession, onPlayPause, currentScene?.type, mobile, toggleMobileControls],
   );
 
-  const captionSwitch = (
-    <label className="inline-flex cursor-pointer items-center gap-2 rounded-full border border-border bg-background/95 px-3 py-1.5 text-xs font-medium text-foreground shadow-sm">
-      {t('mobileClassroom.captions')}
-      <Switch
-        aria-label={t('mobileClassroom.captions')}
-        checked={captions}
-        onCheckedChange={setCaptions}
-      />
-    </label>
+  const autoAdvance = useSettingsStore((s) => s.autoPlayLecture);
+  const setAutoAdvance = useSettingsStore((s) => s.setAutoPlayLecture);
+  const playbackMode = useSettingsStore((s) => s.coursePlaybackMode);
+  const setPlaybackMode = useSettingsStore((s) => s.setCoursePlaybackMode);
+  const playbackControls = (
+    <div className="flex flex-wrap items-center gap-1">
+      <label className="inline-flex cursor-pointer items-center gap-2 rounded-full border border-border bg-background/95 px-3 py-1.5 text-xs font-medium text-foreground shadow-sm">
+        {t('mobileClassroom.autoAdvance')}
+        <Switch
+          checked={autoAdvance}
+          onCheckedChange={setAutoAdvance}
+          aria-label={t('mobileClassroom.autoAdvance')}
+        />
+      </label>
+      {autoAdvance && (
+        <select
+          className="rounded-full border border-border bg-background px-2 py-1.5 text-xs text-foreground"
+          aria-label={t('mobileClassroom.playbackMode')}
+          value={playbackMode}
+          onChange={(event) =>
+            setPlaybackMode(event.target.value === 'loop' ? 'loop' : 'sequential')
+          }
+        >
+          <option value="sequential">{t('mobileClassroom.sequential')}</option>
+          <option value="loop">{t('mobileClassroom.loop')}</option>
+        </select>
+      )}
+
+      <label className="inline-flex cursor-pointer items-center gap-2 rounded-full border border-border bg-background/95 px-3 py-1.5 text-xs font-medium text-foreground shadow-sm">
+        {t('mobileClassroom.captions')}
+        <Switch
+          aria-label={t('mobileClassroom.captions')}
+          checked={captions}
+          onCheckedChange={setCaptions}
+        />
+      </label>
+    </div>
   );
 
   const whiteboardLayer = (
@@ -419,7 +447,7 @@ export function CanvasArea({
                   className="absolute start-3 top-3 z-[110]"
                   onClick={(event) => event.stopPropagation()}
                 >
-                  {captionSwitch}
+                  {playbackControls}
                 </div>
               )}
               {captionText && (
@@ -455,7 +483,7 @@ export function CanvasArea({
                 <span>{mobileCourseName}</span>
               </div>
               <div className="mobile-canvas-footer">
-                {captionSwitch}
+                {playbackControls}
                 <button
                   type="button"
                   aria-label={t(isPresenting ? 'stage.exitFullscreen' : 'stage.fullscreen')}

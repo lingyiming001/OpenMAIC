@@ -3697,6 +3697,10 @@
     }
   },
   "mobileClassroom": {
+    "autoAdvance": "자동 넘김",
+    "playbackMode": "재생 모드",
+    "sequential": "순서대로 재생",
+    "loop": "반복 재생",
     "soundSettings": "소리 설정",
     "playSound": "소리 재생",
     "materials": "수업 자료",

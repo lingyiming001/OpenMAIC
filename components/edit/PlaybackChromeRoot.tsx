@@ -12,6 +12,7 @@ import {
   type ClassroomPanel,
 } from '@/components/classroom/mobile-classroom-nav';
 import '@/components/classroom/mobile-classroom.css';
+import { classroomCaptionPieces } from '@/lib/video-export/split-cue';
 import { useModelCapabilities } from '@/lib/model-settings/use-model-settings';
 import { toast } from 'sonner';
 import {
@@ -253,7 +254,20 @@ export const PlaybackChromeRoot = forwardRef<PlaybackChromeRootHandle, PlaybackC
     // PlaybackEngine state
     const [engineMode, setEngineMode] = useState<EngineMode>('idle');
     const [playbackCompleted, setPlaybackCompleted] = useState(false); // Distinguishes "never played" idle from "finished" idle
-    const [lectureSpeech, setLectureSpeech] = useState<string | null>(null); // From PlaybackEngine (lecture)
+    const [lectureSpeech, updateLectureSpeech] = useState<string | null>(null);
+    const [captionPhase, setCaptionPhase] = useState<'speaking' | 'ended' | 'hidden'>('speaking');
+    const captionTimeout = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+    const setLectureSpeech = useCallback((text: string | null) => {
+      clearTimeout(captionTimeout.current);
+      setCaptionPhase('speaking');
+      updateLectureSpeech(text);
+    }, []);
+    const lectureCaption = useMemo(() => {
+      if (captionPhase === 'hidden' || !lectureSpeech) return null;
+      return captionPhase === 'ended'
+        ? classroomCaptionPieces(lectureSpeech).at(-1)
+        : lectureSpeech;
+    }, [captionPhase, lectureSpeech]);
     const [currentPlaybackActionIndex, setCurrentPlaybackActionIndex] = useState<number | null>(0);
     const [liveSpeech, setLiveSpeech] = useState<string | null>(null); // From buffer (discussion/QA)
     const [speechProgress, setSpeechProgress] = useState<number | null>(null); // StreamBuffer reveal progress (0–1)
@@ -487,6 +501,7 @@ export const PlaybackChromeRoot = forwardRef<PlaybackChromeRootHandle, PlaybackC
     const sceneEpochRef = useRef(0);
     // When true, the next engine init will auto-start playback (for auto-play scene advance)
     const autoStartRef = useRef(false);
+    const restartCourseRef = useRef<() => void>(() => {});
     // Discussion buffer-level pause state (distinct from soft-pause which aborts SSE)
     const [isDiscussionPaused, setIsDiscussionPaused] = useState(false);
 
@@ -917,6 +932,10 @@ export const PlaybackChromeRoot = forwardRef<PlaybackChromeRootHandle, PlaybackC
             }
           },
           onSpeechEnd: () => {
+            if (cancelled) return;
+            clearTimeout(captionTimeout.current);
+            setCaptionPhase('ended');
+            captionTimeout.current = setTimeout(() => setCaptionPhase('hidden'), 1000);
             // Don't clear lectureSpeech — let it persist until the next
             // onSpeechStart replaces it or the scene transitions.
             // Clearing here causes fallback to idleText (first sentence).
@@ -1002,54 +1021,39 @@ export const PlaybackChromeRoot = forwardRef<PlaybackChromeRootHandle, PlaybackC
               chatAreaRef.current?.endSession(lectureSessionIdRef.current);
               lectureSessionIdRef.current = null;
             }
-            // Auto-play: advance to next scene after a short pause
-            const { autoPlayLecture } = useSettingsStore.getState();
-            if (autoPlayLecture) {
-              setTimeout(() => {
-                const stageState = useStageStore.getState();
-                if (!useSettingsStore.getState().autoPlayLecture) return;
-                const allScenes = stageState.scenes;
-                const curId = stageState.currentSceneId;
-                const idx = allScenes.findIndex((s) => s.id === curId);
-                if (idx >= 0 && idx < allScenes.length - 1) {
-                  const currentScene = allScenes[idx];
-                  if (
-                    currentScene.type === 'quiz' ||
-                    currentScene.type === 'interactive' ||
-                    currentScene.type === 'pbl'
-                  ) {
-                    return;
-                  }
-                  autoStartRef.current = true;
-                  stageState.setCurrentSceneId(allScenes[idx + 1].id);
-                } else if (
-                  idx === allScenes.length - 1 &&
-                  stageState.generatingOutlines.length > 0
-                ) {
-                  // Last scene exhausted but next is still generating — go to pending page
-                  const currentScene = allScenes[idx];
-                  if (
-                    currentScene.type === 'quiz' ||
-                    currentScene.type === 'interactive' ||
-                    currentScene.type === 'pbl'
-                  ) {
-                    return;
-                  }
-                  autoStartRef.current = true;
-                  stageState.setCurrentSceneId(PENDING_SCENE_ID);
-                }
-              }, 1500);
-            }
-            // The last page finished: the course's end, autoplay or not.
-            const finishedSceneId = currentScene.id;
-            const finishedType = currentScene.type;
             window.setTimeout(() => {
-              if (useStageStore.getState().currentSceneId !== finishedSceneId) return;
-              if (opensOnPlaybackEnd(courseEndContextRef.current, finishedType)) {
+              const stage = useStageStore.getState();
+              if (
+                cancelled ||
+                stage.currentSceneId !== currentScene.id ||
+                engine.getMode() !== 'idle'
+              )
+                return;
+              const context = courseEndContextRef.current;
+              if (context.busy || pageAwaitsLearner(currentScene.type)) return;
+              const settings = useSettingsStore.getState();
+              if (settings.autoPlayLecture) {
+                const index = stage.scenes.findIndex((scene) => scene.id === currentScene.id);
+                const next =
+                  stage.scenes[index + 1]?.id ??
+                  (stage.generatingOutlines.length ? PENDING_SCENE_ID : undefined);
+                if (next) {
+                  autoStartRef.current = true;
+                  stage.setCurrentSceneId(next);
+                  return;
+                }
+                if (
+                  settings.coursePlaybackMode === 'loop' &&
+                  opensOnPlaybackEnd(context, currentScene.type)
+                ) {
+                  restartCourseRef.current();
+                  return;
+                }
+              }
+              if (opensOnPlaybackEnd(context, currentScene.type)) {
                 void openCourseEndRef.current?.();
-              } else if (!pageAwaitsLearner(finishedType)) {
-                // More is being built: wait here for it, not at an end that isn't one.
-                beginWaitRef.current?.(finishedSceneId, false);
+              } else {
+                beginWaitRef.current?.(currentScene.id, false);
               }
             }, COURSE_END_GAP_MS);
           },
@@ -1095,6 +1099,7 @@ export const PlaybackChromeRoot = forwardRef<PlaybackChromeRootHandle, PlaybackC
       void initializeScene();
       return () => {
         cancelled = true;
+        clearTimeout(captionTimeout.current);
       };
       // eslint-disable-next-line react-hooks/exhaustive-deps -- Only re-run when scene changes, functions are stable refs
     }, [currentScene]);
@@ -1404,7 +1409,16 @@ export const PlaybackChromeRoot = forwardRef<PlaybackChromeRootHandle, PlaybackC
         // The build ended with this page last: it was the end after all.
         setWaitingPast(null);
         if (opensWhenBuildEnds(courseEndContextRef.current, waitingPast.byHand)) {
-          void openCourseEnd();
+          const settings = useSettingsStore.getState();
+          if (
+            !waitingPast.byHand &&
+            settings.autoPlayLecture &&
+            settings.coursePlaybackMode === 'loop'
+          ) {
+            restartCourseRef.current();
+          } else {
+            void openCourseEnd();
+          }
         }
       }
     }, [currentSceneId, moreComing, openCourseEnd, scenes, setCurrentSceneId, waitingPast]);
@@ -1504,6 +1518,9 @@ export const PlaybackChromeRoot = forwardRef<PlaybackChromeRootHandle, PlaybackC
         scenes,
       ],
     );
+    useEffect(() => {
+      restartCourseRef.current = () => handleCourseEndAction('restart');
+    }, [handleCourseEndAction]);
 
     const currentSceneIndex = isPendingScene
       ? scenes.length
@@ -2082,7 +2099,7 @@ export const PlaybackChromeRoot = forwardRef<PlaybackChromeRootHandle, PlaybackC
               mobile={mobile}
               revealControlsRef={revealMobileControls}
               mobileCourseName={stage?.name}
-              captionText={liveSpeech || lectureSpeech}
+              captionText={liveSpeech || lectureCaption}
               captionActionKey={`${currentSceneId}:${currentPlaybackActionIndex}`}
               readCaptionProgress={readCaptionProgress}
               onMobileBack={exitMobileClassroom}

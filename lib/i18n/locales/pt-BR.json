@@ -3697,6 +3697,10 @@
     }
   },
   "mobileClassroom": {
+    "autoAdvance": "Avanço automático",
+    "playbackMode": "Modo de reprodução",
+    "sequential": "Em ordem",
+    "loop": "Repetir curso",
     "soundSettings": "Configurações de som",
     "playSound": "Reproduzir som",
     "materials": "Material do curso",
