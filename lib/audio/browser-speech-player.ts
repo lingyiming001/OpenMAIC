@@ -109,6 +109,9 @@ export class BrowserSpeechPlayer {
   private speaking = false;
   /** Bumped by stop() (and so by play()): a voice wait from an earlier line is stale. */
   private line = 0;
+  private sentenceProgress = 0;
+  private lineLength = 0;
+  private spokenLength = 0;
   /** Bumped whenever the sentence in flight is abandoned; older events are ignored. */
   private token = 0;
   private stallTimer: ReturnType<typeof setTimeout> | null = null;
@@ -144,14 +147,18 @@ export class BrowserSpeechPlayer {
   async play(
     text: string,
     settings?: SpeechLineSettings | (() => SpeechLineSettings),
+    split = splitSpeechSentences,
   ): Promise<boolean> {
     this.stop();
     if (!this.isSupported()) return false;
-    const sentences = splitSpeechSentences(text);
+    const sentences = split(text);
     if (sentences.length === 0) return false;
 
     const line = this.line;
     this.sentences = sentences;
+    this.lineLength = sentences.reduce((sum, sentence) => sum + sentence.length, 0);
+    this.spokenLength = 0;
+    this.sentenceProgress = 0;
     this.index = 0;
     this.settings = settings;
     this.active = true;
@@ -195,6 +202,10 @@ export class BrowserSpeechPlayer {
 
   isPaused(): boolean {
     return this.active && this.paused;
+  }
+
+  getProgress(): number {
+    return this.lineLength ? (this.spokenLength + this.sentenceProgress) / this.lineLength : 0;
   }
 
   /** A line is in progress, playing or paused. */
@@ -274,6 +285,7 @@ export class BrowserSpeechPlayer {
       return;
     }
 
+    this.sentenceProgress = 0;
     const text = this.sentences[this.index];
     try {
       const settings = this.readSettings();
@@ -312,12 +324,15 @@ export class BrowserSpeechPlayer {
       this.armStallGuard(token);
       this.startCallback?.();
     };
-    utterance.onboundary = () => {
-      if (token === this.token) this.armStallGuard(token);
+    utterance.onboundary = (event) => {
+      if (token !== this.token) return;
+      if (event?.charIndex !== undefined) this.sentenceProgress = event.charIndex;
+      this.armStallGuard(token);
     };
     utterance.onend = () => {
       if (token !== this.token) return;
       this.interruptions = 0;
+      this.spokenLength += this.sentences[this.index].length;
       this.index++;
       this.speakCurrent();
     };
@@ -353,6 +368,7 @@ export class BrowserSpeechPlayer {
     // pause(), stop() and play() all move the token on.
     if (next !== this.token) return;
     this.interruptions = 0;
+    this.spokenLength += this.sentences[this.index].length;
     this.index++;
     this.speakCurrent();
   }

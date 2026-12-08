@@ -2,6 +2,8 @@
 
 import {
   useCallback,
+  useEffect,
+  useMemo,
   useImperativeHandle,
   useLayoutEffect,
   useRef,
@@ -10,8 +12,11 @@ import {
   type ReactNode,
 } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { ArrowLeft, ClosedCaption, Ellipsis, Play, Pause } from 'lucide-react';
+import { ArrowLeft, Ellipsis, Play, Pause } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { classroomCaptionPieces } from '@/lib/video-export/split-cue';
+import { Switch } from '@/components/ui/switch';
+import { useSettingsStore } from '@/lib/store/settings';
 import { SceneRenderer } from '@/components/stage/scene-renderer';
 import { SceneProvider } from '@/lib/contexts/scene-context';
 import { Whiteboard } from '@/components/whiteboard';
@@ -25,11 +30,42 @@ import type { PPTElement } from '@openmaic/dsl';
 import type { WhiteboardElementReference } from '@/lib/types/chat';
 import { SlideElementPickOverlay } from '@/components/canvas/slide-element-pick-overlay';
 
-interface CanvasAreaProps extends CanvasToolbarProps {
+interface CaptionTiming {
+  readCaptionProgress?: () => number | null;
+  captionActionKey?: string;
+}
+
+function CaptionLine({
+  text,
+  playing,
+  readCaptionProgress,
+}: CaptionTiming & {
+  text: string;
+  playing: boolean;
+}) {
+  const pieces = useMemo(() => classroomCaptionPieces(text), [text]);
+  const [index, setIndex] = useState(0);
+  useEffect(() => {
+    if (pieces.length < 2 || !playing) return;
+    const length = pieces.reduce((sum, piece) => sum + piece.length, 0);
+    const update = () => {
+      const progress = readCaptionProgress?.() ?? 0;
+      let offset = Math.round(Math.min(1, Math.max(0, progress)) * length);
+      const next = pieces.findIndex((piece) => (offset -= piece.length) < 0);
+      setIndex(next < 0 ? pieces.length - 1 : next);
+    };
+    update();
+    const timer = window.setInterval(update, 120);
+    return () => window.clearInterval(timer);
+  }, [pieces, playing, readCaptionProgress]);
+  return <span>{pieces[index]}</span>;
+}
+
+interface CanvasAreaProps extends CanvasToolbarProps, CaptionTiming {
   readonly revealControlsRef?: Ref<() => void>;
   readonly mobileCourseName?: string;
   readonly onMobileBack?: () => void;
-  readonly mobileSpeech?: string | null;
+  readonly captionText?: string | null;
   readonly currentScene: Scene | null;
   readonly mode: StageMode;
   readonly hideToolbar?: boolean;
@@ -51,7 +87,9 @@ export function CanvasArea({
   revealControlsRef,
   mobileCourseName,
   onMobileBack,
-  mobileSpeech,
+  captionText,
+  captionActionKey,
+  readCaptionProgress,
   currentScene,
   currentSceneIndex,
   scenesCount,
@@ -89,7 +127,8 @@ export function CanvasArea({
   const { t } = useI18n();
   const inWorkbenchPanel = useInWorkbenchPanel();
   const [mobileControls, setMobileControls] = useState(true);
-  const [captions, setCaptions] = useState(false);
+  const captions = useSettingsStore((s) => s.showLectureCaptions);
+  const setCaptions = useSettingsStore((s) => s.setShowLectureCaptions);
   const mobileHideTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const revealMobileControls = useCallback((autoHide: boolean) => {
     clearTimeout(mobileHideTimer.current);
@@ -158,6 +197,17 @@ export function CanvasArea({
       else onPlayPause();
     },
     [showControls, isLiveSession, onPlayPause, currentScene?.type, mobile, toggleMobileControls],
+  );
+
+  const captionSwitch = (
+    <label className="inline-flex cursor-pointer items-center gap-2 rounded-full border border-border bg-background/95 px-3 py-1.5 text-xs font-medium text-foreground shadow-sm">
+      {t('mobileClassroom.captions')}
+      <Switch
+        aria-label={t('mobileClassroom.captions')}
+        checked={captions}
+        onCheckedChange={setCaptions}
+      />
+    </label>
   );
 
   const whiteboardLayer = (
@@ -362,6 +412,33 @@ export function CanvasArea({
               </motion.div>
             )}
           </AnimatePresence>
+          {showControls && currentScene && currentScene.type !== 'quiz' && (
+            <>
+              {!mobile && (
+                <div
+                  className="absolute start-3 top-3 z-[110]"
+                  onClick={(event) => event.stopPropagation()}
+                >
+                  {captionSwitch}
+                </div>
+              )}
+              {captionText && (
+                <div
+                  data-testid="classroom-caption"
+                  className="classroom-slide-caption"
+                  style={captions ? undefined : { display: 'none' }}
+                  data-controls-visible={mobile && mobileControls}
+                >
+                  <CaptionLine
+                    key={JSON.stringify([captionActionKey, captionText])}
+                    text={captionText}
+                    playing={engineState === 'playing'}
+                    readCaptionProgress={readCaptionProgress}
+                  />
+                </div>
+              )}
+            </>
+          )}
         </StageViewport>
         {mobile && whiteboardLayer}
         {mobile && (
@@ -378,14 +455,7 @@ export function CanvasArea({
                 <span>{mobileCourseName}</span>
               </div>
               <div className="mobile-canvas-footer">
-                <button
-                  type="button"
-                  aria-label={t('mobileClassroom.captions')}
-                  aria-pressed={captions}
-                  onClick={() => setCaptions((value) => !value)}
-                >
-                  <ClosedCaption size={22} />
-                </button>
+                {captionSwitch}
                 <button
                   type="button"
                   aria-label={t(isPresenting ? 'stage.exitFullscreen' : 'stage.fullscreen')}
@@ -437,9 +507,6 @@ export function CanvasArea({
               >
                 <Ellipsis size={20} />
               </button>
-            )}
-            {captions && mobileSpeech && !whiteboardOpen && currentScene?.type !== 'quiz' && (
-              <div className="mobile-canvas-caption">{mobileSpeech}</div>
             )}
           </>
         )}

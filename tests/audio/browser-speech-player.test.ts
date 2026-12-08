@@ -42,6 +42,19 @@ describe('BrowserSpeechPlayer', () => {
     expect(player.isPlaying()).toBe(false);
   });
 
+  it('advances caption progress only as the synthesizer speaks each cue', async () => {
+    const { synth, player } = setup();
+    await player.play('甲乙丙丁。', undefined, () => ['甲乙', '丙丁。']);
+    expect(player.getProgress()).toBe(0);
+    synth.finish();
+    expect(player.getProgress()).toBe(2 / 5);
+    player.pause();
+    expect(player.getProgress()).toBe(2 / 5);
+    player.resume();
+    expect(synth.last.text).toBe('丙丁。');
+    expect(player.getProgress()).toBe(2 / 5);
+  });
+
   it('resolves false without speaking for blank text or an unsupported browser', async () => {
     const { synth, player, ended } = setup();
     await expect(player.play('   \n ')).resolves.toBe(false);

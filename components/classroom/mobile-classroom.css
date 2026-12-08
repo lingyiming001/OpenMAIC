@@ -827,7 +827,7 @@ body:has([data-classroom-stage][data-mobile='true']) {
   background: linear-gradient(transparent, #15122399);
   color: white;
 }
-.mobile-canvas-footer button {
+.mobile-canvas-footer > button {
   width: 44px;
   height: 44px;
   flex-shrink: 0;
@@ -868,24 +868,33 @@ body:has([data-classroom-stage][data-mobile='true']) {
   color: #7c3aed;
   background: rgb(255 255 255 / 0.9);
 }
-.mobile-canvas-caption {
+.classroom-slide-caption {
   position: absolute;
-  bottom: 8px;
-  left: 5%;
-  right: 5%;
-  z-index: 114;
+  inset-inline: 7%;
+  bottom: 12%;
+  z-index: 106;
   pointer-events: none;
-  padding: 4px 8px;
-  border-radius: 5px;
-  color: white;
-  background: rgb(0 0 0 / 0.48);
+  display: flex;
+  justify-content: center;
   text-align: center;
-  font-size: 12px;
-  line-height: 1.5;
+}
+
+.classroom-slide-caption span {
   display: -webkit-box;
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
   overflow: hidden;
+  overflow-wrap: anywhere;
+  padding-inline: 0.65em;
+  border-radius: 0.35em;
+  background: rgb(15 18 24 / 0.84);
+  color: white;
+  font-size: clamp(13px, 1.5vw, 22px);
+  line-height: 1.55;
+}
+
+.classroom-slide-caption[data-controls-visible='true'] {
+  bottom: max(12%, 54px);
 }
 
 /* Landscape is a reflow, never a new player or a second iframe. */

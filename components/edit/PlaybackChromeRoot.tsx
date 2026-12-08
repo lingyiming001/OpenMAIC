@@ -1885,6 +1885,11 @@ export const PlaybackChromeRoot = forwardRef<PlaybackChromeRootHandle, PlaybackC
     }, [togglePresentation]);
 
     // Map engine mode to the CanvasArea's expected engine state
+    const readCaptionProgress = useCallback(() => {
+      if (liveSpeech) return speechProgress;
+      return engineRef.current?.getCaptionProgress() ?? 0;
+    }, [liveSpeech, speechProgress]);
+
     const canvasEngineState = (() => {
       switch (engineMode) {
         case 'playing':
@@ -2077,7 +2082,9 @@ export const PlaybackChromeRoot = forwardRef<PlaybackChromeRootHandle, PlaybackC
               mobile={mobile}
               revealControlsRef={revealMobileControls}
               mobileCourseName={stage?.name}
-              mobileSpeech={liveSpeech || lectureSpeech || firstSpeechText}
+              captionText={liveSpeech || lectureSpeech}
+              captionActionKey={`${currentSceneId}:${currentPlaybackActionIndex}`}
+              readCaptionProgress={readCaptionProgress}
               onMobileBack={exitMobileClassroom}
               currentScene={currentScene}
               currentSceneIndex={currentSceneIndex}

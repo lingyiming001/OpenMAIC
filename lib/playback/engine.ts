@@ -23,6 +23,7 @@
  *                                 └────────────────────┘
  */
 
+import { classroomCaptionPieces } from '@/lib/video-export/split-cue';
 import type { Scene } from '@/lib/types/stage';
 import type { Action, SpeechAction, DiscussionAction } from '@/lib/types/action';
 import type {
@@ -84,6 +85,7 @@ export class PlaybackEngine {
   private triggerDelayTimer: ReturnType<typeof setTimeout> | null = null;
   // Reading-time timer for speech actions without pre-generated audio (TTS disabled)
   private speechTimer: ReturnType<typeof setTimeout> | null = null;
+  private readingDuration = 0;
   private speechTimerStart: number = 0; // Date.now() when timer was scheduled
   private speechTimerRemaining: number = 0; // remaining ms (set on pause)
   private playbackGeneration: number = 0;
@@ -607,6 +609,7 @@ export class PlaybackEngine {
     switch (action.type) {
       case 'speech': {
         const speechAction = action as SpeechAction;
+        this.readingDuration = 0;
         this.callbacks.beforeSpeech?.();
         this.callbacks.onSpeechStart?.(speechAction.text);
 
@@ -622,6 +625,7 @@ export class PlaybackEngine {
           const speed = this.callbacks.getPlaybackSpeed?.() ?? 1;
           const readingMs = estimateSpeechDurationMs(speechAction.text, { speed });
           this.speechTimerStart = Date.now();
+          this.readingDuration = readingMs;
           this.speechTimerRemaining = readingMs;
           this.speechTimer = setTimeout(() => {
             if (!this.isCurrentGeneration(generation)) return;
@@ -775,10 +779,23 @@ export class PlaybackEngine {
   private playBrowserSpeech(text: string, generation: number, fallback: () => void): void {
     this.browserSpeech.onEnded(this.speechEndHandler(generation));
     void this.browserSpeech
-      .play(text, () => this.browserSpeechSettings())
+      .play(text, () => this.browserSpeechSettings(), classroomCaptionPieces)
       .then((started) => {
         if (!started && this.isCurrentGeneration(generation)) fallback();
       });
+  }
+
+  /** Position in the current narration, including stalls and pauses. */
+  getCaptionProgress(): number {
+    if (this.browserSpeech.hasActiveSpeech()) return this.browserSpeech.getProgress();
+    if (this.readingDuration) {
+      const elapsed = this.speechTimer ? Date.now() - this.speechTimerStart : 0;
+      return 1 - (this.speechTimerRemaining - elapsed) / this.readingDuration;
+    }
+    const duration = this.audioPlayer.getDuration();
+    return duration > 0 && Number.isFinite(duration)
+      ? this.audioPlayer.getCurrentTime() / duration
+      : 0;
   }
 
   /** Read before each sentence, so setting changes apply from the next one. */

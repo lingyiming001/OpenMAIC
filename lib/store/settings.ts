@@ -144,6 +144,7 @@ export interface SettingsState {
   presetAgentChoice: string[];
 
   // Layout preferences (persisted via localStorage)
+  showLectureCaptions: boolean;
   sidebarCollapsed: boolean;
   sidebarWidth: number;
   chatAreaCollapsed: boolean;
@@ -184,6 +185,7 @@ export interface SettingsState {
   setPresetAgentChoice: (ids: string[]) => void;
 
   // Layout actions
+  setShowLectureCaptions: (visible: boolean) => void;
   setSidebarCollapsed: (collapsed: boolean) => void;
   setSidebarWidth: (width: number) => void;
   setChatAreaCollapsed: (collapsed: boolean) => void;
@@ -211,6 +213,7 @@ const PERSISTED_FIELDS = [
   'agentVoiceOverrides',
   'agentSelectionIsUserSet',
   'presetAgentChoice',
+  'showLectureCaptions',
   'sidebarCollapsed',
   'sidebarWidth',
   'chatAreaCollapsed',
@@ -299,6 +302,7 @@ export const useSettingsStore = create<SettingsState>()(
       presetAgentChoice: [],
 
       // Layout preferences
+      showLectureCaptions: true,
       sidebarCollapsed: true,
       sidebarWidth: 220,
       chatAreaCollapsed: true,
@@ -343,6 +347,7 @@ export const useSettingsStore = create<SettingsState>()(
       setAgentSelectionIsUserSet: (isUserSet) => set({ agentSelectionIsUserSet: isUserSet }),
       setPresetAgentChoice: (ids) => set({ presetAgentChoice: ids }),
 
+      setShowLectureCaptions: (visible) => set({ showLectureCaptions: visible }),
       setSidebarCollapsed: (collapsed) => set({ sidebarCollapsed: collapsed }),
       setSidebarWidth: (width) => set({ sidebarWidth: width }),
       setChatAreaCollapsed: (collapsed) => set({ chatAreaCollapsed: collapsed }),

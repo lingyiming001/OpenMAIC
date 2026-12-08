@@ -107,13 +107,13 @@ function timeWeight(text: string): number {
 }
 
 /** Hard-wrap a run with no usable punctuation into ≤ MAX_UNITS chunks. */
-function hardWrap(text: string): string[] {
+function hardWrap(text: string, maxUnits: number): string[] {
   const out: string[] = [];
   let buf = '';
   let units = 0;
   for (const ch of text) {
     const u = isWide(ch) ? 1 : 0.5;
-    if (units + u > MAX_UNITS && buf) {
+    if (units + u > maxUnits && buf) {
       out.push(buf);
       buf = '';
       units = 0;
@@ -179,7 +179,7 @@ function splitSentences(text: string): string[] {
  * input yields no pieces. Adjacent under-budget sentences are greedily packed so
  * a short sentence isn't left alone on its own cue.
  */
-export function splitCueText(text: string): string[] {
+export function splitCueText(text: string, maxUnits = MAX_UNITS): string[] {
   const trimmed = text.trim();
   if (!trimmed) return [];
 
@@ -192,7 +192,7 @@ export function splitCueText(text: string): string[] {
   //    re-packing of full sentences here (that would rebuild the 2-line block).
   const pieces: string[] = [];
   for (const sentence of sentences) {
-    if (textUnits(sentence) <= MAX_UNITS) {
+    if (textUnits(sentence) <= maxUnits) {
       pieces.push(sentence);
       continue;
     }
@@ -200,12 +200,17 @@ export function splitCueText(text: string): string[] {
       .map((s) => s.trim())
       .filter(Boolean);
     for (const clause of clauses) {
-      if (textUnits(clause) <= MAX_UNITS) pieces.push(clause);
-      else pieces.push(...hardWrap(clause));
+      if (textUnits(clause) <= maxUnits) pieces.push(clause);
+      else pieces.push(...hardWrap(clause, maxUnits));
     }
   }
 
   return pieces;
+}
+
+/** The short cues shown during classroom playback and spoken by browser narration. */
+export function classroomCaptionPieces(text: string): string[] {
+  return splitCueText(text, 22);
 }
 
 /**
