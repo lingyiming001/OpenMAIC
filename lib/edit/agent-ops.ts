@@ -12,6 +12,7 @@ export interface AgentConfigPatch {
   role?: string;
   persona?: string;
   avatar?: string;
+  voiceConfig?: GeneratedAgentConfig['voiceConfig'];
 }
 
 export type AgentEditOperation =

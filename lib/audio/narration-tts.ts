@@ -87,7 +87,11 @@ export async function generateAndStoreTTS(
   const providersConfig = selection.providersConfig;
   // A generated roster's explicit voice binding is the course voice source of truth.
   // Global settings remain the fallback for classrooms without a binding.
-  const teacher = pickNarratorAgent(useAgentRegistry.getState().listAgents());
+  const agents = useAgentRegistry.getState().listAgents();
+  const courseAgents = stageId ? agents.filter((agent) => agent.boundStageId === stageId) : [];
+  const teacher = pickNarratorAgent(
+    courseAgents.length ? courseAgents : agents.filter((agent) => !agent.boundStageId),
+  );
   const boundVoice = teacher?.voiceConfig;
   const globalVoice: ResolvedVoice = {
     providerId: selection.providerId,

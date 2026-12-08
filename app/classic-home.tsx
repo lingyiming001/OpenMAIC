@@ -631,7 +631,9 @@ export function ClassicHomePage({ maxDocumentBytes }: { maxDocumentBytes: number
       });
       router.push(`/generation-preview?run=${encodeURIComponent(run.id)}`);
     } catch (err) {
-      log.error('Error starting generation:', err);
+      if (!(err instanceof RunApiError && err.errorCode === 'ACTIVE_RUN_LIMIT')) {
+        log.error('Error starting generation:', err);
+      }
       // Only a definitive refusal says no run holds them: they stay attached.
       // A lost answer may hide a run that releases them when it is over.
       if (!(err instanceof RunApiError) || startDefinitelyRefused(err)) {

@@ -333,12 +333,19 @@ test.describe('Generation runs', () => {
   });
 
   test('a start over the active-run limit says so', async ({ page, mockApi }) => {
+    const startErrors: string[] = [];
+    page.on('console', (message) => {
+      if (message.type() === 'error' && message.text().includes('Error starting generation')) {
+        startErrors.push(message.text());
+      }
+    });
     await setupRun(mockApi, { atRunLimit: true });
     const home = new HomePage(page);
     await home.goto();
     await home.fillRequirement('讲解光合作用');
     await home.submit();
     await expect(page.getByText(/maximum number of courses|同时生成的课程已达上限/i)).toBeVisible();
+    expect(startErrors).toEqual([]);
     expect(page.url()).not.toContain('/generation-preview');
   });
 });

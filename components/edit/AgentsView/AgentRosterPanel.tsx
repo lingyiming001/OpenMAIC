@@ -30,6 +30,10 @@ import {
 import { Camera, ChevronDown, ChevronUp, Redo2, Undo2, UserMinus, UserPlus } from 'lucide-react';
 import { cn } from '@/lib/utils/cn';
 import { useI18n } from '@/lib/hooks/use-i18n';
+import { voiceServesModel } from '@/lib/audio/constants';
+import { getEnabledProvidersWithVoices } from '@/lib/audio/voice-resolver';
+import { useSlotTTSProvidersConfig } from '@/lib/audio/use-tts-selection';
+import { useAllVoiceProfiles } from '@/lib/audio/voxcpm-voices';
 import { useStageStore } from '@/lib/store/stage';
 import type { GeneratedAgentConfig } from '@/lib/types/stage';
 import { useAgentRoster } from './useAgentRoster';
@@ -226,6 +230,65 @@ interface TeacherCardProps {
   readonly registerDraft: RegisterDraft;
 }
 
+function TeacherVoiceEditor({ agent, onUpdate }: Pick<TeacherCardProps, 'agent' | 'onUpdate'>) {
+  const { t } = useI18n();
+  const config = useSlotTTSProvidersConfig();
+  const { profiles } = useAllVoiceProfiles();
+  const providers = getEnabledProvidersWithVoices(config, profiles);
+  const choices = providers.flatMap((provider) =>
+    provider.voices
+      .filter((voice) =>
+        voiceServesModel(
+          provider.providerId,
+          voice.id,
+          config[provider.providerId]?.modelId,
+          provider.configuredVoices,
+        ),
+      )
+      .map((voice) => ({
+        name: voice.name,
+        binding: {
+          providerId: provider.providerId,
+          modelId: config[provider.providerId]?.modelId,
+          voiceId: voice.id,
+        },
+      })),
+  );
+  const current = agent.voiceConfig;
+  if (!choices.length && !current) return null;
+  const selected = choices.findIndex(
+    ({ binding }) =>
+      binding.providerId === current?.providerId && binding.voiceId === current.voiceId,
+  );
+  return (
+    <label className="flex flex-col gap-1.5 text-xs">
+      {t('media.voice')}
+      <select
+        className="rounded-md border bg-background p-2"
+        value={current ? String(selected) : ''}
+        onChange={(event) => {
+          const index = event.currentTarget.value;
+          onUpdate(agent.id, {
+            voiceConfig: index === '' ? undefined : choices[Number(index)].binding,
+          });
+        }}
+      >
+        <option value="">{t('common.default')}</option>
+        {current && selected < 0 && (
+          <option value="-1" disabled>
+            {current.voiceId}
+          </option>
+        )}
+        {choices.map(({ name, binding }, index) => (
+          <option key={binding.providerId + '/' + binding.voiceId} value={index}>
+            {name}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+}
+
 function TeacherCard({ agent, open, onToggle, onUpdate, registerDraft }: TeacherCardProps) {
   const { t } = useI18n();
   const [showAvatarPicker, setShowAvatarPicker] = useState(false);
@@ -302,6 +365,7 @@ function TeacherCard({ agent, open, onToggle, onUpdate, registerDraft }: Teacher
               />
             </div>
           )}
+          <TeacherVoiceEditor agent={agent} onUpdate={onUpdate} />
           <PersonaEditor
             agentId={agent.id}
             value={agent.persona ?? ''}

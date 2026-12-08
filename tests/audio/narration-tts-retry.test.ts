@@ -141,6 +141,33 @@ describe('narration TTS retries', () => {
     );
   });
 
+  it('regenerates with the current classroom teacher even when another teacher is registered', async () => {
+    const { generateAndStoreTTS } = await import('@/lib/audio/narration-tts');
+    const teacher = {
+      role: 'teacher',
+      boundStageId: 'current-course',
+      voiceConfig: { providerId: 'server-tts', voiceId: 'edited-voice' },
+    };
+    mocks.listAgents.mockReturnValue([{ ...teacher, boundStageId: 'other-course' }, teacher]);
+    mocks.pickNarratorAgent.mockImplementationOnce((agents) => agents[0]);
+    mockFetch.mockResolvedValueOnce(
+      jsonResponse(200, { success: true, base64: btoa('audio'), format: 'wav' }),
+    );
+    await generateAndStoreTTS(
+      'request-course',
+      'Edited notes',
+      undefined,
+      undefined,
+      retryOptions,
+      'current-course',
+    );
+    expect(mocks.pickNarratorAgent).toHaveBeenLastCalledWith([teacher]);
+    expect(JSON.parse(String(mockFetch.mock.calls[0][1]?.body))).toMatchObject({
+      text: 'Edited notes',
+      ttsVoice: 'edited-voice',
+    });
+  });
+
   it("narrates with a voice the slot's model can speak", async () => {
     const { generateAndStoreTTS } = await import('@/lib/audio/narration-tts');
     // Marin needs gpt-4o-mini-tts; the slot speaks with tts-1.
